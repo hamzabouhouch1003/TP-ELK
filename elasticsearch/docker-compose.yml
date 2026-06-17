@@ -45,9 +45,8 @@ services:
     container_name: kibana
     environment:
       - SERVERNAME=kibana
+      - ELASTICSEARCH_SERVICEACCOUNTTOKEN=AAEAAWVsYXN0aWMva2liYW5hL2tpYmFuYS10b2tlbjpIekt4QUtsclNkZW1BOGZRenFpcGVB
       - ELASTICSEARCH_HOSTS=https://es01:9200
-      - ELASTICSEARCH_USERNAME=elastic
-      - ELASTICSEARCH_PASSWORD=changeme123
       - ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=config/certs/ca-cert.pem
     volumes:
       - kibanadata:/usr/share/kibana/data
@@ -70,6 +69,7 @@ services:
     image: docker.elastic.co/logstash/logstash:9.4.2
     container_name: logstash
     environment:
+      - "PIPELINE_WORKERS=2"
       - "LS_JAVA_OPTS=-Xms1g -Xmx1g"
       - xpack.monitoring.enabled=true
       - xpack.monitoring.elasticsearch.hosts=["https://es01:9200"]
@@ -78,9 +78,10 @@ services:
       - xpack.monitoring.elasticsearch.ssl.certificate_authority=/usr/share/logstash/certs/ca-cert.pem
     volumes:
       - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
-      - ./logstash/data:/usr/share/logstash/data:ro
+      - ./logstash/pipeline/pipelines.yml:/usr/share/logstash/config/pipelines.yml:ro
+      - ./logstash/data:/usr/share/logstash/ingest_data:ro
       - ./certs:/usr/share/logstash/certs:ro
-      - logstashdata:/usr/share/logstash/data_writable
+      - logstashdata:/usr/share/logstash/data
     ports:
       - "9600:9600"  # Logstash monitoring API
       - "5044:5044"  # Beats input
@@ -100,7 +101,7 @@ services:
     image: docker.elastic.co/beats/filebeat:9.4.2
     container_name: filebeat
     user: root
-    command: filebeat -e -strict.perms=false
+    command: filebeat -e --strict.perms=false
     environment:
       - ELASTICSEARCH_HOSTS=https://es01:9200
       - ELASTICSEARCH_USERNAME=elastic
