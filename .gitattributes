@@ -1,2 +1,0 @@
-elasticsearch/dataset.csv !text !filter !merge !diff
-elasticsearch/airbnb-listings.json !text !filter !merge !diff
