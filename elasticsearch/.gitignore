@@ -1,0 +1,7 @@
+dataset.csv
+airbnb-listings.json
+logstash/data/
+certs/
+logs/
+*.gz
+push-output.txt
