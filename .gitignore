@@ -1,0 +1,5 @@
+elasticsearch/dataset.csv
+elasticsearch/airbnb-listings.json
+logstash/data/
+certs/
+logs/

@@ -1,4 +1,2 @@
-elasticsearch/dataset.csv filter=lfs diff=lfs merge=lfs -text
-elasticsearch/airbnb-listings.json filter=lfs diff=lfs merge=lfs -text
 elasticsearch/dataset.csv !text !filter !merge !diff
 elasticsearch/airbnb-listings.json !text !filter !merge !diff
