@@ -14,3 +14,6 @@ output.elasticsearch:
 
 setup.kibana:
   host: "http://kibana:5601"
+
+filebeat.config.modules:
+  reload.enabled: false

@@ -101,7 +101,7 @@ services:
     image: docker.elastic.co/beats/filebeat:9.4.2
     container_name: filebeat
     user: root
-    command: filebeat -e --strict.perms=false
+    command: ["filebeat", "-e", "--strict.perms=false", "-c", "/usr/share/filebeat/filebeat.yml"]
     environment:
       - ELASTICSEARCH_HOSTS=https://es01:9200
       - ELASTICSEARCH_USERNAME=elastic
