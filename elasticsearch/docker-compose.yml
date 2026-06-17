@@ -1,0 +1,132 @@
+version: '3.8'
+
+services:
+  # Elasticsearch avec TLS et sécurité
+  es01:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+    container_name: es01
+    environment:
+      - node.name=es01
+      - cluster.name=es-cluster-tp4
+      - discovery.type=single-node
+      - ELASTIC_PASSWORD=changeme123
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=true
+      - xpack.security.http.ssl.key=certs/node-key.pem
+      - xpack.security.http.ssl.certificate=certs/node-cert.pem
+      - xpack.security.http.ssl.certificate_authorities=certs/ca-cert.pem
+      - xpack.security.transport.ssl.enabled=true
+      - xpack.security.transport.ssl.key=certs/node-key.pem
+      - xpack.security.transport.ssl.certificate=certs/node-cert.pem
+      - xpack.security.transport.ssl.certificate_authorities=certs/ca-cert.pem
+      # Audit logging
+      - xpack.security.audit.enabled=true
+      - xpack.security.audit.logfile.events.include=["authentication_success", "authentication_failed", "access_denied", "access_granted"]
+      # Performance
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+    volumes:
+      - esdata01:/usr/share/elasticsearch/data
+      - ./certs:/usr/share/elasticsearch/config/certs:ro
+      - ./logs:/usr/share/elasticsearch/logs
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    networks:
+      - elastic
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf --cacert config/certs/ca-cert.pem -u elastic:changeme123 https://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Kibana
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.4.2
+    container_name: kibana
+    environment:
+      - SERVERNAME=kibana
+      - ELASTICSEARCH_HOSTS=https://es01:9200
+      - ELASTICSEARCH_USERNAME=elastic
+      - ELASTICSEARCH_PASSWORD=changeme123
+      - ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=config/certs/ca-cert.pem
+    volumes:
+      - kibanadata:/usr/share/kibana/data
+      - ./certs:/usr/share/kibana/config/certs:ro
+    ports:
+      - "5601:5601"
+    networks:
+      - elastic
+    depends_on:
+      es01:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:5601/api/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Logstash avec 3 pipelines
+  logstash:
+    image: docker.elastic.co/logstash/logstash:9.4.2
+    container_name: logstash
+    environment:
+      - "LS_JAVA_OPTS=-Xms1g -Xmx1g"
+      - xpack.monitoring.enabled=true
+      - xpack.monitoring.elasticsearch.hosts=["https://es01:9200"]
+      - xpack.monitoring.elasticsearch.username=elastic
+      - xpack.monitoring.elasticsearch.password=changeme123
+      - xpack.monitoring.elasticsearch.ssl.certificate_authority=/usr/share/logstash/certs/ca-cert.pem
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - ./logstash/data:/usr/share/logstash/data:ro
+      - ./certs:/usr/share/logstash/certs:ro
+      - logstashdata:/usr/share/logstash/data_writable
+    ports:
+      - "9600:9600"  # Logstash monitoring API
+      - "5044:5044"  # Beats input
+    networks:
+      - elastic
+    depends_on:
+      es01:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9600/?pretty || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Filebeat (optionnel - pour collecter des logs applicatifs)
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:9.4.2
+    container_name: filebeat
+    user: root
+    command: filebeat -e -strict.perms=false
+    environment:
+      - ELASTICSEARCH_HOSTS=https://es01:9200
+      - ELASTICSEARCH_USERNAME=elastic
+      - ELASTICSEARCH_PASSWORD=changeme123
+      - KIBANA_HOST=http://kibana:5601
+    volumes:
+      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./logs:/var/log/myapp:ro
+      - ./certs:/usr/share/filebeat/certs:ro
+      - filebeatdata:/usr/share/filebeat/data
+    networks:
+      - elastic
+    depends_on:
+      es01:
+        condition: service_healthy
+
+volumes:
+  esdata01:
+    driver: local
+  kibanadata:
+    driver: local
+  logstashdata:
+    driver: local
+  filebeatdata:
+    driver: local
+
+networks:
+  elastic:
+    driver: bridge
