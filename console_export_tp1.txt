@@ -1,0 +1,261 @@
+GET /_cat/health?v
+
+GET /_cat/nodes?v
+
+GET /_cat/indices?v
+
+GET /products/_count
+
+GET /_cluster/health?pretty
+GET /_cluster/health?level=indices&pretty
+GET /_cluster/stats?human&pretty
+GET /_nodes/stats/jvm?pretty
+GET /_cat/thread_pool?v&h=node_name,name,active,queue,rejected
+GET /_cat/allocation?v
+GET /_cat/pending_tasks?v
+
+PUT /products-v2
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "refresh_interval": "1s"
+  },
+  "mappings": {
+    "properties": {
+      "name": {
+        "type": "text",
+        "fields": { "keyword": { "type": "keyword" } }
+      },
+      "description": { "type": "text" },
+      "price": { "type": "float" },
+      "in_stock": { "type": "boolean" },
+      "category": { "type": "keyword" },
+      "tags": { "type": "keyword" },
+      "created_at": { "type": "date" }
+    }
+  }
+}
+
+GET /products-v2/_mapping
+GET /products-v2/_settings
+
+POST /products-v2/_doc
+{
+  "name": "Laptop Dell XPS 15",
+  "description": "Powerful laptop with 16GB RAM and 512GB SSD",
+  "price": 1299.99,
+  "in_stock": true,
+  "category": "Electronics",
+  "tags": ["laptop", "dell", "xps"],
+  "created_at": "2026-06-14T10:00:00"
+}
+
+
+PUT /products-v2/_doc/1
+{
+  "name": "Mechanical Keyboard",
+  "description": "RGB mechanical keyboard with Cherry MX switches",
+  "price": 149.99,
+  "in_stock": true,
+  "category": "Accessories",
+  "tags": ["keyboard", "mechanical", "rgb"],
+  "created_at": "2026-06-14T10:15:00"
+}
+
+
+POST /products-v2/_bulk
+{"index":{"_id":"2"}}
+{"name":"Wireless Mouse","description":"Ergonomic wireless mouse","price":39.99,"in_stock":true,"category":"Accessories","tags":["mouse","wireless"],"created_at":"2026-06-14T10:20:00"}
+{"index":{"_id":"3"}}
+{"name":"USB-C Hub","description":"7-in-1 USB-C hub with HDMI","price":49.99,"in_stock":false,"category":"Accessories","tags":["usb-c","hub"],"created_at":"2026-06-14T10:25:00"}
+{"index":{"_id":"4"}}
+{"name":"External SSD 1TB","description":"Portable SSD 1050MB/s","price":129.99,"in_stock":true,"category":"Storage","tags":["ssd","storage"],"created_at":"2026-06-14T10:30:00"}
+
+
+GET /products-v2/_count
+
+
+GET /products-v2/_search
+{ "query": { "match_all": {} } }
+
+GET /products-v2/_search
+{
+  "query": {
+    "multi_match": {
+      "query": "keyboard",
+      "fields": ["name", "description"]
+    }
+  }
+}
+
+GET /products-v2/_search
+{
+  "query": {
+    "term": { "category": "Accessories" }
+  }
+}
+
+GET /products-v2/_search
+{
+  "query": {
+    "range": { "price": { "gte": 30, "lte": 150 } }
+  }
+}
+
+GET /products-v2/_search
+{
+  "query": {
+    "bool": {
+      "must": [{ "term": { "in_stock": true } }],
+      "filter": [{ "range": { "price": { "lt": 100 } } }]
+    }
+  }
+}
+
+POST /products-v2/_update/1
+{
+  "doc": { "price": 139.99, "in_stock": false }
+}
+
+GET /products-v2/_doc/1
+
+DELETE /products-v2/_doc/4
+
+GET /products-v2/_count
+
+POST /products/_refresh
+POST /products/_flush
+POST /products/_forcemerge?max_num_segments=1
+
+GET /products/_stats
+
+
+PUT /library-books
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "refresh_interval": "1s"
+  },
+  "mappings": {
+    "properties": {
+      "title":          { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "author":         { "type": "keyword" },
+      "isbn":           { "type": "keyword" },
+      "published_year": { "type": "integer" },
+      "genres":         { "type": "keyword" },
+      "available":      { "type": "boolean" },
+      "rating":         { "type": "float" },
+      "num_pages":      { "type": "integer" },
+      "language":       { "type": "keyword" }
+    }
+  }
+}
+
+GET /library-books/_mapping
+
+POST /library-books/_bulk
+{"index":{"_id":"1"}}
+{"title":"Harry Potter and the Philosopher's Stone","author":"J.K. Rowling","isbn":"978-0439708180","published_year":1997,"genres":["Fantasy","Adventure"],"available":true,"rating":4.8,"num_pages":309,"language":"English"}
+{"index":{"_id":"2"}}
+{"title":"The Lord of the Rings","author":"J.R.R. Tolkien","isbn":"978-0618640157","published_year":1954,"genres":["Fantasy","Adventure"],"available":false,"rating":4.9,"num_pages":1178,"language":"English"}
+{"index":{"_id":"3"}}
+{"title":"1984","author":"George Orwell","isbn":"978-0451524935","published_year":1949,"genres":["Dystopia","Science Fiction"],"available":true,"rating":4.7,"num_pages":328,"language":"English"}
+{"index":{"_id":"4"}}
+{"title":"The Great Gatsby","author":"F. Scott Fitzgerald","isbn":"978-0743273565","published_year":1925,"genres":["Classic","Fiction"],"available":true,"rating":3.9,"num_pages":180,"language":"English"}
+{"index":{"_id":"5"}}
+{"title":"To Kill a Mockingbird","author":"Harper Lee","isbn":"978-0061935466","published_year":1960,"genres":["Classic","Fiction"],"available":false,"rating":4.8,"num_pages":336,"language":"English"}
+{"index":{"_id":"6"}}
+{"title":"The Alchemist","author":"Paulo Coelho","isbn":"978-0062315007","published_year":1988,"genres":["Fiction","Philosophy"],"available":true,"rating":4.3,"num_pages":208,"language":"English"}
+{"index":{"_id":"7"}}
+{"title":"Brave New World","author":"Aldous Huxley","isbn":"978-0060850524","published_year":1932,"genres":["Dystopia","Science Fiction"],"available":true,"rating":4.1,"num_pages":311,"language":"English"}
+{"index":{"_id":"8"}}
+{"title":"The Da Vinci Code","author":"Dan Brown","isbn":"978-0307474278","published_year":2003,"genres":["Thriller","Mystery"],"available":false,"rating":3.6,"num_pages":689,"language":"English"}
+{"index":{"_id":"9"}}
+{"title":"The Hunger Games","author":"Suzanne Collins","isbn":"978-0439023481","published_year":2008,"genres":["Dystopia","Adventure"],"available":true,"rating":4.3,"num_pages":374,"language":"English"}
+{"index":{"_id":"10"}}
+{"title":"Dune","author":"Frank Herbert","isbn":"978-0441013593","published_year":1965,"genres":["Science Fiction","Adventure"],"available":true,"rating":4.7,"num_pages":896,"language":"English"}
+{"index":{"_id":"11"}}
+{"title":"The Hitchhiker's Guide to the Galaxy","author":"Douglas Adams","isbn":"978-0345391803","published_year":1979,"genres":["Science Fiction","Comedy"],"available":true,"rating":4.5,"num_pages":224,"language":"English"}
+{"index":{"_id":"12"}}
+{"title":"Sapiens","author":"Yuval Noah Harari","isbn":"978-0062316097","published_year":2011,"genres":["History","Non-Fiction"],"available":false,"rating":4.4,"num_pages":443,"language":"English"}
+{"index":{"_id":"13"}}
+{"title":"The Martian","author":"Andy Weir","isbn":"978-0553418026","published_year":2011,"genres":["Science Fiction","Adventure"],"available":true,"rating":4.4,"num_pages":369,"language":"English"}
+{"index":{"_id":"14"}}
+{"title":"Gone Girl","author":"Gillian Flynn","isbn":"978-0307588364","published_year":2012,"genres":["Thriller","Mystery"],"available":true,"rating":4.0,"num_pages":422,"language":"English"}
+{"index":{"_id":"15"}}
+{"title":"The Catcher in the Rye","author":"J.D. Salinger","isbn":"978-0316769174","published_year":1951,"genres":["Classic","Fiction"],"available":false,"rating":3.8,"num_pages":277,"language":"English"}
+{"index":{"_id":"16"}}
+{"title":"Les Misérables","author":"Victor Hugo","isbn":"978-0140444308","published_year":1862,"genres":["Classic","Historical Fiction"],"available":true,"rating":4.6,"num_pages":1463,"language":"French"}
+{"index":{"_id":"17"}}
+{"title":"L'Étranger","author":"Albert Camus","isbn":"978-2070360024","published_year":1942,"genres":["Classic","Philosophy"],"available":true,"rating":4.1,"num_pages":186,"language":"French"}
+{"index":{"_id":"18"}}
+{"title":"Atomic Habits","author":"James Clear","isbn":"978-0735211292","published_year":2018,"genres":["Self-Help","Non-Fiction"],"available":false,"rating":4.6,"num_pages":320,"language":"English"}
+{"index":{"_id":"19"}}
+{"title":"The Subtle Art of Not Giving a F*ck","author":"Mark Manson","isbn":"978-0062457714","published_year":2016,"genres":["Self-Help","Non-Fiction"],"available":true,"rating":3.9,"num_pages":224,"language":"English"}
+{"index":{"_id":"20"}}
+{"title":"Project Hail Mary","author":"Andy Weir","isbn":"978-0593135204","published_year":2021,"genres":["Science Fiction","Adventure"],"available":true,"rating":4.8,"num_pages":476,"language":"English"}
+
+GET /library-books/_count
+
+GET /library-books/_search
+{
+  "query": {
+    "multi_match": {
+      "query": "the",
+      "fields": ["title", "author"]
+    }
+  }
+}
+
+GET /library-books/_search
+{
+  "query": {
+    "term": { "genres": "Science Fiction" }
+  }
+}
+
+GET /library-books/_search
+{
+  "query": {
+    "term": { "available": true }
+  }
+}
+
+GET /library-books/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        { "range": { "published_year": { "gte": 2010 } } },
+        { "range": { "rating": { "gt": 4.0 } } }
+      ]
+    }
+  }
+}
+
+GET /library-books/_search
+{
+  "size": 0,
+  "aggs": {
+    "livres_par_genre": {
+      "terms": { "field": "genres", "size": 20 }
+    }
+  }
+}
+
+GET /library-books/_search
+{
+  "size": 0,
+  "aggs": {
+    "note_par_auteur": {
+      "terms": { "field": "author", "size": 20 },
+      "aggs": {
+        "note_moyenne": {
+          "avg": { "field": "rating" }
+        }
+      }
+    }
+  }
+}

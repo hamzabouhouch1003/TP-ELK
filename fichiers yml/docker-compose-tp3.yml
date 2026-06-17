@@ -1,0 +1,187 @@
+version: '3.8'
+
+# Cluster Elasticsearch 3 nœuds pour TP Chapitre 3
+# Configuration : 1 master-eligible + 2 data nodes
+# + Kibana + MinIO (pour snapshots)
+
+services:
+  # Nœud 1 : Master-eligible + Data
+  es01:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+    container_name: es01
+    environment:
+      - node.name=es01
+      - cluster.name=es-cluster-tp3
+      - discovery.seed_hosts=es02,es03
+      - cluster.initial_master_nodes=es01
+      - node.roles=master,data,ingest
+      - bootstrap.memory_lock=true
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+      - xpack.security.enabled=false
+      - xpack.monitoring.collection.enabled=true
+      - path.repo=/usr/share/elasticsearch/backup
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - es01-data:/usr/share/elasticsearch/data
+      - es01-logs:/usr/share/elasticsearch/logs
+      - es-backup:/usr/share/elasticsearch/backup
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    networks:
+      - elastic-cluster
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Nœud 2 : Data node
+  es02:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+    container_name: es02
+    environment:
+      - node.name=es02
+      - cluster.name=es-cluster-tp3
+      - discovery.seed_hosts=es01,es03
+      - cluster.initial_master_nodes=es01
+      - node.roles=data,ingest
+      - bootstrap.memory_lock=true
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+      - xpack.security.enabled=false
+      - xpack.monitoring.collection.enabled=true
+      - path.repo=/usr/share/elasticsearch/backup
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - es02-data:/usr/share/elasticsearch/data
+      - es02-logs:/usr/share/elasticsearch/logs
+      - es-backup:/usr/share/elasticsearch/backup
+    ports:
+      - "9201:9200"
+      - "9301:9300"
+    networks:
+      - elastic-cluster
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      - es01
+
+  # Nœud 3 : Data node
+  es03:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+    container_name: es03
+    environment:
+      - node.name=es03
+      - cluster.name=es-cluster-tp3
+      - discovery.seed_hosts=es01,es02
+      - cluster.initial_master_nodes=es01
+      - node.roles=data,ingest
+      - bootstrap.memory_lock=true
+      - "ES_JAVA_OPTS=-Xms2g -Xmx2g"
+      - xpack.security.enabled=false
+      - xpack.monitoring.collection.enabled=true
+      - path.repo=/usr/share/elasticsearch/backup
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - es03-data:/usr/share/elasticsearch/data
+      - es03-logs:/usr/share/elasticsearch/logs
+      - es-backup:/usr/share/elasticsearch/backup
+    ports:
+      - "9202:9200"
+      - "9302:9300"
+    networks:
+      - elastic-cluster
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    depends_on:
+      - es01
+
+  # Kibana
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.4.2
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=["http://es01:9200","http://es02:9200","http://es03:9200"]
+      - SERVER_NAME=kibana
+      - SERVER_HOST=0.0.0.0
+      - MONITORING_ENABLED=true
+    ports:
+      - "5601:5601"
+    networks:
+      - elastic-cluster
+    depends_on:
+      - es01
+      - es02
+      - es03
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5601/api/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # MinIO : Stockage S3-compatible pour snapshots
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin123
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    networks:
+      - elastic-cluster
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  es01-data:
+    driver: local
+  es01-logs:
+    driver: local
+  es02-data:
+    driver: local
+  es02-logs:
+    driver: local
+  es03-data:
+    driver: local
+  es03-logs:
+    driver: local
+  es-backup:
+    driver: local
+  minio-data:
+    driver: local
+
+networks:
+  elastic-cluster:
+    driver: bridge

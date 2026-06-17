@@ -1,0 +1,152 @@
+GET asteroids/_count
+GET asteroids/_stats
+
+requetes simples
+recherche par nom exact
+GET asteroids/_search
+{
+  "query": {
+    "term": { "name.keyword": "Ceres" }
+  }
+}
+
+tous les NEO
+GET asteroids/_search
+{
+  "query": { "term": { "neo": true } },
+  "size": 5
+}
+
+tous les PHA
+GET asteroids/_search
+{
+  "query": { "term": { "pha": true } },
+  "size": 5
+}
+
+recherche full-text sur le nom
+GET asteroids/_search
+{
+  "query": { "match": { "full_name": "Hygiea" } }
+}
+
+filtre par classe MBA
+GET asteroids/_search
+{
+  "query": { "term": { "class": "MBA" } },
+  "size": 5
+}
+
+requetes numériques
+astéroides de plus de 100km de diamètre
+GET asteroids/_search
+{
+  "query": {
+    "range": { "diameter": { "gte": 100 } }
+  },
+  "sort": [{ "diameter": "desc" }],
+  "size": 10
+}
+
+PHA avec diamètre>1km 
+GET asteroids/_search
+{
+  "query": {
+    "bool": {
+      "must": [
+        { "term": { "pha": true } },
+        { "range": { "diameter": { "gte": 1 } } }
+      ]
+    }
+  },
+  "size": 10
+}
+
+agregations
+distribution des classes d'astéroides
+GET asteroids/_search
+{
+  "size": 0,
+  "aggs": {
+    "par_classe": {
+      "terms": { "field": "class", "size": 20 }
+    }
+  }
+}
+
+statistiques sur les diamètres
+GET asteroids/_search
+{
+  "size": 0,
+  "aggs": {
+    "stats_diametre": {
+      "stats": { "field": "diameter" }
+    }
+  }
+}
+
+proportion neo/non neo
+GET asteroids/_search
+{
+  "size": 0,
+  "aggs": {
+    "repartition_neo": {
+      "terms": { "field": "neo" }
+    }
+  }
+}
+
+requetes avancées
+distribution des PHA par classe et par diamètre moyen par classe
+GET asteroids/_search
+{
+  "size": 0,
+  "query": { "term": { "pha": true } },
+  "aggs": {
+    "pha_par_classe": {
+      "terms": { "field": "class", "size": 10 },
+      "aggs": {
+        "diametre_moyen": {
+          "avg": { "field": "diameter" }
+        },
+        "top_5": {
+          "top_hits": {
+            "size": 2,
+            "_source": ["name", "diameter", "class"]
+          }
+        }
+      }
+    }
+  }
+}
+
+
+Optimisations
+profile api (analyse performance)
+GET asteroids/_search
+{
+  "profile": true,
+  "query": {
+    "term": { "pha": true }
+  }
+}
+
+force merge (opti lecture seul)
+POST asteroids/_forcemerge?max_num_segments=1
+vérif
+GET asteroids/_stats/segments 
+
+refresh interval (index static)
+PUT asteroids/_settings
+{
+  "index": {
+    "refresh_interval": "30s"
+  }
+}
+
+slow log 
+PUT asteroids/_settings
+{
+  "index.search.slowlog.threshold.query.warn": "100ms",
+  "index.search.slowlog.threshold.query.info": "50ms"
+}

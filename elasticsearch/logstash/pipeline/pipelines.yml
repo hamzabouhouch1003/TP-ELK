@@ -1,0 +1,8 @@
+- pipeline.id: products
+  path.config: "/usr/share/logstash/pipeline/products-csv.conf"
+
+- pipeline.id: api-logs
+  path.config: "/usr/share/logstash/pipeline/api-logs.conf"
+
+- pipeline.id: nasa-logs
+  path.config: "/usr/share/logstash/pipeline/nasa-logs.conf"

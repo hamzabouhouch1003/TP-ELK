@@ -1,0 +1,332 @@
+DELETE /ecommerce-products
+
+GET /_cat/indices?v&h=index,docs.count,store.size
+
+PUT /airbnb-listings
+{
+  "settings": {
+    "number_of_shards": 2,
+    "number_of_replicas": 0,
+    "refresh_interval": "30s",
+    "max_result_window": 50000,
+    "analysis": {
+      "analyzer": {
+        "address_analyzer": {
+          "type": "custom",
+          "tokenizer": "standard",
+          "filter": ["lowercase", "asciifolding"]
+        }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "listing_id":         { "type": "keyword" },
+      "name": { "type": "text", "fields": { "keyword": { "type": "keyword" } } },
+      "description":        { "type": "text" },
+      "host": {
+        "properties": {
+          "host_id":            { "type": "keyword" },
+          "host_name":          { "type": "keyword" },
+          "host_since":         { "type": "date" },
+          "host_response_rate": { "type": "byte" },
+          "host_is_superhost":  { "type": "boolean" }
+        }
+      },
+      "location":           { "type": "geo_point" },
+      "address": {
+        "properties": {
+          "street":       { "type": "text", "analyzer": "address_analyzer" },
+          "city":         { "type": "keyword" },
+          "country":      { "type": "keyword" },
+          "zipcode":      { "type": "keyword" },
+          "neighborhood": { "type": "keyword", "fields": { "text": { "type": "text" } } }
+        }
+      },
+      "property_type":      { "type": "keyword" },
+      "room_type":          { "type": "keyword" },
+      "accommodates":       { "type": "integer" },
+      "bedrooms":           { "type": "integer" },
+      "beds":               { "type": "integer" },
+      "bathrooms":          { "type": "half_float" },
+      "amenities":          { "type": "keyword" },
+      "price":              { "type": "float" },
+      "currency":           { "type": "keyword" },
+      "minimum_nights":     { "type": "short" },
+      "maximum_nights":     { "type": "short" },
+      "availability_365":   { "type": "short" },
+      "number_of_reviews":  { "type": "integer" },
+      "rating":             { "type": "half_float" },
+      "reviews": {
+        "type": "nested",
+        "properties": {
+          "review_id":      { "type": "keyword" },
+          "reviewer_name":  { "type": "keyword" },
+          "date":           { "type": "date" },
+          "rating":         { "type": "byte" },
+          "comment":        { "type": "text" }
+        }
+      },
+      "instant_bookable":     { "type": "boolean" },
+      "cancellation_policy":  { "type": "keyword" },
+      "created_at":           { "type": "date" },
+      "last_updated":         { "type": "date" }
+    }
+  }
+}
+
+GET /airbnb-listings/_count
+
+PUT /airbnb-listings/_settings
+{
+  "index.refresh_interval": "1s"
+}
+
+POST /airbnb-listings/_forcemerge?max_num_segments=1
+
+POST /airbnb-listings/_refresh
+
+GET /airbnb-listings/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "geo_distance": {
+            "distance": "2km",
+            "location": { "lat": 48.8584, "lon": 2.2945 }
+          }
+        }
+      ]
+    }
+  },
+  "size": 10,
+  "sort": [
+    {
+      "_geo_distance": {
+        "location": { "lat": 48.8584, "lon": 2.2945 },
+        "order": "asc",
+        "unit": "km"
+      }
+    }
+  ],
+  "_source": ["name", "location", "price", "rating"],
+  "script_fields": {
+    "distance_km": {
+      "script": {
+        "source": "doc['location'].arcDistance(params.lat, params.lon) / 1000",
+        "params": { "lat": 48.8584, "lon": 2.2945 }
+      }
+    }
+  }
+}
+
+GET /airbnb-listings/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "geo_bounding_box": {
+            "location": {
+              "top_left":     { "lat": 48.8650, "lon": 2.3500 },
+              "bottom_right": { "lat": 48.8500, "lon": 2.3700 }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "size": 20
+}
+
+GET /airbnb-listings/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        {
+          "geo_polygon": {
+            "location": {
+              "points": [
+                { "lat": 48.8600, "lon": 2.3500 },
+                { "lat": 48.8650, "lon": 2.3600 },
+                { "lat": 48.8550, "lon": 2.3650 },
+                { "lat": 48.8500, "lon": 2.3550 }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
+
+GET /airbnb-listings/_search
+{
+  "query": {
+    "bool": {
+      "filter": [
+        { "geo_distance": { "distance": "3km", "location": { "lat": 48.8566, "lon": 2.3522 } } },
+        { "range": { "price": { "gte": 50, "lte": 200 } } },
+        { "range": { "rating": { "gte": 4.5 } } },
+        { "range": { "bedrooms": { "gte": 2 } } },
+        { "term": { "amenities": "Wifi" } }
+      ]
+    }
+  },
+  "sort": [
+    { "_geo_distance": { "location": { "lat": 48.8566, "lon": 2.3522 }, "order": "asc", "unit": "km" } },
+    { "rating": "desc" }
+  ],
+  "size": 20
+}
+
+GET /airbnb-listings/_search
+{
+  "query": {
+    "nested": {
+      "path": "reviews",
+      "query": {
+        "bool": {
+          "must": [
+            { "term":  { "reviews.rating": 5 } },
+            { "range": { "reviews.date": { "gte": "2026-01-01", "lte": "2026-12-31" } } }
+          ]
+        }
+      },
+      "inner_hits": {
+        "size": 3,
+        "_source": ["reviews.reviewer_name", "reviews.rating", "reviews.comment"]
+      }
+    }
+  },
+  "size": 10
+}
+
+GET /airbnb-listings/_search
+{
+  "size": 0,
+  "aggs": {
+    "heatmap": {
+      "geohash_grid": {
+        "field": "location",
+        "precision": "5"
+      },
+      "aggs": {
+        "avg_price": { "avg": { "field": "price" } },
+        "centroid":  { "geo_centroid": { "field": "location" } }
+      }
+    }
+  }
+}
+
+GET /airbnb-listings/_search
+{
+  "size": 0,
+  "query": {
+    "term": { "address.city": "Paris" }
+  },
+  "aggs": {
+    "viewport": {
+      "geo_bounds": { "field": "location" }
+    }
+  }
+}
+
+GET /airbnb-listings/_search
+{
+  "size": 0,
+  "aggs": {
+    "neighborhoods": {
+      "terms": {
+        "field": "address.neighborhood",
+        "size": 20,
+        "order": { "avg_price": "desc" }
+      },
+      "aggs": {
+        "avg_price":        { "avg": { "field": "price" } },
+        "avg_rating":       { "avg": { "field": "rating" } },
+        "count_superhosts": { "filter": { "term": { "host.host_is_superhost": true } } }
+      }
+    }
+  }
+}
+
+GET /airbnb-listings/_search
+{
+  "size": 0,
+  "aggs": {
+    "top_amenities": {
+      "terms": { "field": "amenities", "size": 20 }
+    }
+  }
+}
+
+GET /airbnb-listings/_search
+{
+  "size": 0,
+  "aggs": {
+    "price_distribution": {
+      "histogram": {
+        "field": "price",
+        "interval": 50,
+        "min_doc_count": 1
+      }
+    }
+  }
+}
+
+PUT /airbnb-listings/_settings
+{
+  "index.search.slowlog.threshold.query.warn":  "1s",
+  "index.search.slowlog.threshold.query.info":  "500ms",
+  "index.search.slowlog.threshold.query.debug": "200ms",
+  "index.search.slowlog.threshold.fetch.warn":  "1s"
+}
+
+GET /airbnb-listings/_search
+{
+  "query": { "match_all": {} },
+  "size": 10000
+}
+
+GET /airbnb-listings/_search
+{
+  "query": {
+    "function_score": {
+      "query": { "match_all": {} },
+      "script_score": {
+        "script": {
+          "source": """
+            double rating = doc['rating'].size() > 0 ? doc['rating'].value : 0;
+            double price  = doc['price'].size() > 0 ? doc['price'].value : 1;
+            return rating * 10 / price;
+          """
+        }
+      }
+    }
+  },
+  "size": 10,
+  "sort": [ "_score" ]
+}
+
+GET /airbnb-listings/_search
+{
+  "runtime_mappings": {
+    "availability_percent": {
+      "type": "double",
+      "script": {
+        "source": "emit(doc['availability_365'].value / 3.65)"
+      }
+    }
+  },
+  "query": {
+    "range": {
+      "availability_percent": { "gte": 50 }
+    }
+  },
+  "fields": ["name", "availability_percent"],
+  "_source": false,
+  "size": 10
+}

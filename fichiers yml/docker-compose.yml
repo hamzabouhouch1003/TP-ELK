@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  # Elasticsearch - Moteur de recherche et d'analyse
+  es01:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+    container_name: es01
+    environment:
+      # Configuration single-node pour développement
+      - node.name=es01
+      - cluster.name=docker-cluster
+      - discovery.type=single-node
+
+      # Sécurité désactivée pour simplifier le TP
+      # En production, toujours activer la sécurité !
+      - xpack.security.enabled=false
+
+      # Limites mémoire (ajuster selon vos ressources)
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+
+      # Désactiver le machine learning pour économiser la RAM
+      - xpack.ml.enabled=false
+
+      # Configuration du bootstrap
+      - bootstrap.memory_lock=true
+
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+
+    volumes:
+      # Persistence des données
+      - esdata01:/usr/share/elasticsearch/data
+
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+
+    networks:
+      - elastic
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Kibana - Interface de visualisation
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.4.2
+    container_name: kibana
+    environment:
+      - SERVERNAME=kibana
+      - ELASTICSEARCH_HOSTS=http://es01:9200
+      - ELASTICSEARCH_URL=http://es01:9200
+
+      # Désactiver la sécurité pour correspondre à ES
+      - XPACK_SECURITY_ENABLED=false
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=min-32-byte-long-strong-encryption-key
+
+      # Configuration linguistique
+      - I18N_LOCALE=fr-FR
+
+    volumes:
+      - kibanadata:/usr/share/kibana/data
+
+    ports:
+      - "5601:5601"
+
+    networks:
+      - elastic
+
+    depends_on:
+      es01:
+        condition: service_healthy
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5601/api/status || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Logstash - Pipeline d'ingestion (optionnel, pour partie bonus du TP)
+  # Décommenter les lignes ci-dessous pour activer Logstash
+  #
+  # logstash:
+  #   image: docker.elastic.co/logstash/logstash:9.4.2
+  #   container_name: logstash
+  #   environment:
+  #     - "LS_JAVA_OPTS=-Xms256m -Xmx256m"
+  #     - XPACK_MONITORING_ENABLED=false
+  #
+  #   volumes:
+  #     # Pipeline de configuration
+  #     - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+  #     # Données d'entrée (logs à ingérer)
+  #     - ./logstash/data:/usr/share/logstash/data:ro
+  #
+  #   ports:
+  #     - "5044:5044"  # Beats input
+  #     - "9600:9600"  # Logstash monitoring API
+  #
+  #   networks:
+  #     - elastic
+  #
+  #   depends_on:
+  #     es01:
+  #       condition: service_healthy
+
+volumes:
+  esdata01:
+    driver: local
+  kibanadata:
+    driver: local
+
+networks:
+  elastic:
+    driver: bridge
